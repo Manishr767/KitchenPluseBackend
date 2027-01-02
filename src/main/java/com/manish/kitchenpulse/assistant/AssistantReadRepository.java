@@ -83,6 +83,51 @@ class AssistantReadRepository {
           AND (CAST(:ingredientId AS BIGINT) IS NULL OR wdi.ingredient_id=:ingredientId)
         ORDER BY wd.dispatched_at DESC,wd.id DESC,i.name LIMIT 51
         """;
+    private static final String COST_PRICES="""
+        SELECT i.name AS "ingredient",u.symbol AS "unit",p.unit_price AS "unitPrice",p.recorded_at AS "recordedAt",
+          'KRW' AS "currency"
+        FROM ingredient i JOIN unit u ON u.id=i.stock_unit_id
+        LEFT JOIN LATERAL (SELECT unit_price,recorded_at FROM ingredient_price WHERE ingredient_id=i.id
+            ORDER BY recorded_at DESC,id DESC LIMIT 1) p ON true
+        WHERE i.is_active=true AND (CAST(:ingredientId AS BIGINT) IS NULL OR i.id=:ingredientId)
+        ORDER BY i.name LIMIT 51
+        """;
+    private static final String STOCK_VALUE=LATEST+"""
+        SELECT CASE WHEN GROUPING(b.name)=1 THEN 'All selected branches' ELSE b.name END AS "branch",
+          CASE WHEN GROUPING(i.name)=1 THEN 'Total' ELSE i.name END AS "ingredient",
+          COUNT(*) AS "recordedItems",COUNT(*) FILTER(WHERE p.unit_price IS NULL) AS "missingPrices",
+          COALESCE(SUM(ROUND(r.quantity*p.unit_price,0)),0) AS "knownValue",
+          CASE WHEN COUNT(*)>0 AND COUNT(*) FILTER(WHERE p.unit_price IS NULL)=0
+             THEN SUM(ROUND(r.quantity*p.unit_price,0)) ELSE NULL END AS "totalValue",
+          'KRW' AS "currency"
+        FROM ranked r JOIN branch b ON b.id=r.branch_id JOIN ingredient i ON i.id=r.ingredient_id
+        LEFT JOIN LATERAL (SELECT unit_price FROM ingredient_price WHERE ingredient_id=i.id
+            ORDER BY recorded_at DESC,id DESC LIMIT 1) p ON true
+        WHERE r.rn=1 AND i.is_active=true
+        GROUP BY GROUPING SETS ((),(b.name),(b.name,i.name))
+        ORDER BY GROUPING(b.name) DESC,b.name,GROUPING(i.name) DESC,i.name LIMIT 51
+        """;
+    private static final String PURCHASE_COST="""
+        SELECT CASE WHEN GROUPING(b.name)=1 THEN 'All selected branches' ELSE b.name END AS "branch",
+          CASE WHEN GROUPING(i.name)=1 THEN 'Total' ELSE i.name END AS "ingredient",
+          COUNT(*) AS "purchaseRecords",COALESCE(SUM(ROUND(p.quantity*p.unit_price,0)),0) AS "totalCost",
+          'KRW' AS "currency"
+        FROM ingredient_purchase p JOIN branch b ON b.id=p.branch_id JOIN ingredient i ON i.id=p.ingredient_id
+        WHERE p.voided_at IS NULL AND p.branch_id IN (:branches) AND p.purchased_on BETWEEN :fromDate AND :toDate
+          AND (CAST(:ingredientId AS BIGINT) IS NULL OR p.ingredient_id=:ingredientId)
+        GROUP BY GROUPING SETS ((),(b.name),(b.name,i.name))
+        ORDER BY GROUPING(b.name) DESC,b.name,GROUPING(i.name) DESC,i.name LIMIT 51
+        """;
+    private static final String PURCHASE_HISTORY="""
+        SELECT b.name AS "branch",i.name AS "ingredient",p.id AS "purchaseId",p.quantity,u.symbol AS "unit",
+          p.unit_price AS "unitPrice",ROUND(p.quantity*p.unit_price,0) AS "lineCost",p.purchased_on AS "purchasedOn",
+          p.reference AS "reference",'KRW' AS "currency"
+        FROM ingredient_purchase p JOIN branch b ON b.id=p.branch_id JOIN ingredient i ON i.id=p.ingredient_id
+          JOIN unit u ON u.id=i.stock_unit_id
+        WHERE p.voided_at IS NULL AND p.branch_id IN (:branches) AND p.purchased_on BETWEEN :fromDate AND :toDate
+          AND (CAST(:ingredientId AS BIGINT) IS NULL OR p.ingredient_id=:ingredientId)
+        ORDER BY p.purchased_on DESC,p.id DESC LIMIT 51
+        """;
     List<Map<String,Object>> read(AssistantIntent intent,MapSqlParameterSource p){
         String sql=switch(intent){
             case CURRENT_STOCK,LOW_STOCK,OUT_OF_STOCK->STOCK;
@@ -91,10 +136,14 @@ class AssistantReadRepository {
             case INGREDIENTS->CATALOG;
             case PENDING_APPROVALS,REQUEST_STATUS->REQUESTS;
             case DISPATCH_HISTORY->DISPATCH;
+            case STOCK_VALUE->STOCK_VALUE;
+            case INGREDIENT_PRICES->COST_PRICES;
+            case PURCHASE_COST->PURCHASE_COST;
+            case PURCHASE_HISTORY->PURCHASE_HISTORY;
             case HELP->throw new IllegalArgumentException("HELP has no database operation");
         };
         return jdbc.queryForList(sql,p).stream().map(row -> {
-            row.replaceAll((k,v) -> v instanceof java.sql.Timestamp timestamp ? timestamp.toLocalDateTime().toString()+"Z" : v);
+            row.replaceAll((k,v) -> v instanceof java.sql.Timestamp timestamp ? timestamp.toLocalDateTime().toString()+"Z" : v instanceof java.sql.Date date ? date.toLocalDate().toString() : v);
             return row;
         }).toList();
     }

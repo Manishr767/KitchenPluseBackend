@@ -23,3 +23,8 @@ INSERT INTO warehouse_dispatch(ingredient_request_id,prepared_by_user_id,dispatc
 SELECT r.id,u.id,(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')-interval '30 minutes','Fictional demo dispatch' FROM ingredient_request r CROSS JOIN users u WHERE r.status='APPROVED' AND u.email='warehouse-recorder@example.test';
 INSERT INTO warehouse_dispatch_item(warehouse_dispatch_id,ingredient_id,approved_quantity,dispatched_quantity)
 SELECT d.id,i.id,20,20 FROM warehouse_dispatch d CROSS JOIN ingredient i WHERE i.name='Rice';
+-- Fictional prices and historical purchases, KRW; never in production migrations.
+INSERT INTO ingredient_price(ingredient_id,unit_price,recorded_by_user_id)
+SELECT i.id,v.price,(SELECT id FROM users WHERE email='office-recorder@example.test') FROM (VALUES('Rice',3500),('Tofu',4200),('Cooking oil',2600),('Garlic',7000)) v(name,price) JOIN ingredient i ON i.name=v.name;
+INSERT INTO ingredient_purchase(request_key,branch_id,ingredient_id,quantity,unit_price,purchased_on,reference,recorded_by_user_id)
+SELECT v.key::uuid,b.id,i.id,v.qty,v.price,(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date-v.age,'FICTIONAL-'||v.code||'-'||i.id,(SELECT id FROM users WHERE email='office-recorder@example.test') FROM (VALUES ('00000000-0000-4000-8000-000000000001','MAIN','Rice',25,3400,0),('00000000-0000-4000-8000-000000000002','MAIN','Tofu',10,4000,0),('00000000-0000-4000-8000-000000000003','RIVER','Garlic',5,6800,1),('00000000-0000-4000-8000-000000000004','CITY','Cooking oil',15,2500,2)) v(key,code,ingredient,qty,price,age) JOIN branch b ON b.code=v.code JOIN ingredient i ON i.name=v.ingredient;
