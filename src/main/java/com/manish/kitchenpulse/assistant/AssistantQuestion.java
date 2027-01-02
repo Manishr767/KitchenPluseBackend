@@ -10,4 +10,5 @@ public record AssistantQuestion(
         @Positive Long ingredientId,
         @DecimalMin("0") @Digits(integer=10,fraction=3) BigDecimal threshold,
         @Size(max=20) String unit,
-        @Min(1) @Max(90) Integer days) { }
+        @Min(1) @Max(90) Integer days,
+        @Size(max=500) String previousQuestion) { }

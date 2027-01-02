@@ -18,6 +18,6 @@ public class AssistantController {
     public Map<String,Object> capabilities(){return Map.of("readOnly",true,"geminiIntentEnabled",router.enabled(),"deliveredTrackingAvailable",false);}
     @PostMapping("/ask")
     public AssistantAnswer ask(@Valid @RequestBody AssistantQuestion question,@AuthenticationPrincipal AuthenticatedUser user){
-        return service.answer(question,router.route(question.question(),user.id()),user);
+        return service.answer(question,router.route(question.question(),user.id(),question.previousQuestion()),user);
     }
 }
