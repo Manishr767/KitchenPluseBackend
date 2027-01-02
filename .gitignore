@@ -12,3 +12,6 @@ target/
 
 # Local-only development profile (contains demo credentials)
 src/main/resources/application-dev.yml
+
+# Disposable local-only assistant integration verification
+.local-test/
