@@ -1,0 +1,16 @@
+# TEMPORARY DEMO ONLY. Never deploy this Dockerfile to production.
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /app
+COPY pom.xml .
+COPY src ./src
+COPY preview/seed.sql ./src/main/resources/db/migration/V900__isolated_demo_seed.sql
+RUN mvn -B -DskipTests package
+
+FROM eclipse-temurin:21-jre-jammy
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql postgresql-client util-linux && rm -rf /var/lib/apt/lists/*
+RUN useradd --system --uid 10001 --user-group appuser
+WORKDIR /app
+COPY --from=build /app/target/*.jar /app/app.jar
+COPY preview/start.sh /app/start.sh
+EXPOSE 8080
+ENTRYPOINT ["bash", "/app/start.sh"]
