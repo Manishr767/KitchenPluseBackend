@@ -93,7 +93,7 @@ class AssistantReadRepository {
         ORDER BY i.name LIMIT 51
         """;
     private static final String STOCK_VALUE=LATEST+"""
-        SELECT CASE WHEN GROUPING(b.name)=1 THEN 'All selected branches' ELSE b.name END AS "branch",
+        SELECT CASE WHEN GROUPING(b.id)=1 THEN 'All selected branches' ELSE b.name||' ('||b.code||')' END AS "branch",
           CASE WHEN GROUPING(i.name)=1 THEN 'Total' ELSE i.name END AS "ingredient",
           COUNT(*) AS "recordedItems",COUNT(*) FILTER(WHERE p.unit_price IS NULL) AS "missingPrices",
           COALESCE(SUM(ROUND(r.quantity*p.unit_price,0)),0) AS "knownValue",
@@ -104,19 +104,19 @@ class AssistantReadRepository {
         LEFT JOIN LATERAL (SELECT unit_price FROM ingredient_price WHERE ingredient_id=i.id
             ORDER BY recorded_at DESC,id DESC LIMIT 1) p ON true
         WHERE r.rn=1 AND i.is_active=true
-        GROUP BY GROUPING SETS ((),(b.name),(b.name,i.name))
-        ORDER BY GROUPING(b.name) DESC,b.name,GROUPING(i.name) DESC,i.name LIMIT 51
+        GROUP BY GROUPING SETS ((),(b.id,b.name,b.code),(b.id,b.name,b.code,i.id,i.name))
+        ORDER BY GROUPING(b.id) DESC,b.name,b.id,GROUPING(i.name) DESC,i.name LIMIT 51
         """;
     private static final String PURCHASE_COST="""
-        SELECT CASE WHEN GROUPING(b.name)=1 THEN 'All selected branches' ELSE b.name END AS "branch",
+        SELECT CASE WHEN GROUPING(b.id)=1 THEN 'All selected branches' ELSE b.name||' ('||b.code||')' END AS "branch",
           CASE WHEN GROUPING(i.name)=1 THEN 'Total' ELSE i.name END AS "ingredient",
           COUNT(*) AS "purchaseRecords",COALESCE(SUM(ROUND(p.quantity*p.unit_price,0)),0) AS "totalCost",
           'KRW' AS "currency"
         FROM ingredient_purchase p JOIN branch b ON b.id=p.branch_id JOIN ingredient i ON i.id=p.ingredient_id
         WHERE p.voided_at IS NULL AND p.branch_id IN (:branches) AND p.purchased_on BETWEEN :fromDate AND :toDate
           AND (CAST(:ingredientId AS BIGINT) IS NULL OR p.ingredient_id=:ingredientId)
-        GROUP BY GROUPING SETS ((),(b.name),(b.name,i.name))
-        ORDER BY GROUPING(b.name) DESC,b.name,GROUPING(i.name) DESC,i.name LIMIT 51
+        GROUP BY GROUPING SETS ((),(b.id,b.name,b.code),(b.id,b.name,b.code,i.id,i.name))
+        ORDER BY GROUPING(b.id) DESC,b.name,b.id,GROUPING(i.name) DESC,i.name LIMIT 51
         """;
     private static final String PURCHASE_HISTORY="""
         SELECT b.name AS "branch",i.name AS "ingredient",p.id AS "purchaseId",p.quantity,u.symbol AS "unit",

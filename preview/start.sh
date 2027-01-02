@@ -5,8 +5,9 @@ set -euo pipefail
 test "${KITCHENPULSE_ISOLATED_PREVIEW:-}" = "true"
 test -n "${BOOTSTRAP_ADMIN_PASSWORD:-}"
 export BOOTSTRAP_ADMIN_EMAIL=preview-admin@example.test
-export ASSISTANT_GEMINI_ENABLED=false
-unset GEMINI_API_KEY
+export ASSISTANT_GEMINI_ENABLED="${ASSISTANT_GEMINI_ENABLED:-false}"
+# The API key is supplied exclusively as a Render secret. No key or restaurant records in code.
+if [ "$ASSISTANT_GEMINI_ENABLED" != "true" ]; then unset GEMINI_API_KEY; fi
 export JWT_SECRET="$(head -c 48 /dev/urandom | base64 -w0)"
 export DB_URL=jdbc:postgresql://127.0.0.1:5433/kitchenpulse_preview
 export DB_USERNAME=postgres
